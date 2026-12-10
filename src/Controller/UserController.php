@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Service\JwtService;
 use PDOException;
 use App\Model\UserModel;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -12,7 +13,10 @@ use App\Service\UserService;
 
 final class UserController extends AbstractController
 {
-    public function __construct(private UserService $userservice){}
+    public function __construct(
+        private UserService $userservice,
+        private JwtService $jwtservice
+        ){}
 
     #[Route('/user', name: 'app_user')]
     public function index(): JsonResponse
@@ -36,13 +40,14 @@ final class UserController extends AbstractController
                 "",
             );
         try{
-            $result = $this->userservice->checkUser($UserToLog->get_username(), $UserToLog->get_password());
+            $user = $this->userservice->checkUser($UserToLog->get_username(), $UserToLog->get_password());
 
             // In the case that the credential the controler are the same than the database 
-            if ($result){
-                return new JsonResponse([
-                    "message" => "Connection reussis",
-                ], 201);
+            if ($user != null){
+            return new JsonResponse([
+                'token'      => $this->jwtservice->generate($user->get_iduser(), $user->get_email()),
+                'expires_in' => $this->jwtservice->getTtl(),
+            ]);
             } else{
                 return new JsonResponse([
                     "error" => "Les informations fournites sont invalides, veuillez re-essayer à nouveau"
